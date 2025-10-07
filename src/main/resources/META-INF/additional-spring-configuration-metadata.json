@@ -1,0 +1,8 @@
+{
+  "properties": [
+    {
+      "name": "eazystore.cors.allowed-origins",
+      "type": "java.lang.String",
+      "description": "Description for eazystore.cors.allowed-origins."
+  }
+] }
