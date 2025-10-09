@@ -14,7 +14,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.password.HaveIBeenPwnedRestApiPasswordChecker;
-import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -22,41 +21,34 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.springframework.security.config.Customizer.withDefaults;
-
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class EazyStoreSecurityConfig {
 
-    private final List<String> publicPaths;
-
     @Bean
-    SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http)
-            throws Exception {
-        return http
-                .csrf(csrf -> csrf.disable()) // 🚫 Disable CSRF protection completely
-                .cors(corsConfig -> corsConfig.configurationSource(corsConfigurationSource()))
-                .authorizeHttpRequests((requests) -> {
-                    publicPaths.forEach(path ->
-                            requests.requestMatchers(path).permitAll());
+    SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+                // ❌ Disable CSRF and login prompts
+                .csrf(csrf -> csrf.disable())
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
-                    requests.requestMatchers("/api/v1/dummy/create-user").permitAll();
-                    requests.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");
-                    requests.requestMatchers("/eazystore/actuator/**").hasRole("OPS_ENG");
-                    requests.requestMatchers("/swagger-ui.html", "/swagger-ui/**",
-                            "/v3/api-docs/**").hasAnyRole("DEV_ENG", "QA_ENG");
-                    requests.anyRequest().hasAnyRole("USER", "ADMIN");
-                })
-                .addFilterBefore(new JWTTokenValidatorFilter(publicPaths), BasicAuthenticationFilter.class)
-                .formLogin(withDefaults())
-                .httpBasic(withDefaults())
-                .build();
+                // ✅ Allow all requests (you can tighten this later)
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/v1/**").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .anyRequest().permitAll()
+                )
+
+                // ❌ Disable login form and basic auth
+                .formLogin(form -> form.disable())
+                .httpBasic(httpBasic -> httpBasic.disable());
+
+        return http.build();
     }
 
     @Bean
-    public AuthenticationManager authenticationManager(
-            AuthenticationProvider authenticationProvider) {
+    public AuthenticationManager authenticationManager(AuthenticationProvider authenticationProvider) {
         return new ProviderManager(authenticationProvider);
     }
 
@@ -74,16 +66,16 @@ public class EazyStoreSecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 
-        // ✅ The frontend domain you deployed on Vercel
+        // ✅ Allow your deployed frontend
         config.setAllowedOriginPatterns(List.of("https://eazystorecompany-frontend.vercel.app"));
 
-        // ✅ Allow standard HTTP methods
+        // ✅ Allowed methods
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
 
-        // ✅ Allow headers your frontend sends
-        config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With","Accept"));
+        // ✅ Allowed headers
+        config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept"));
 
-        // ✅ Allow cookies or Authorization tokens to pass
+        // ✅ Allow credentials
         config.setAllowCredentials(true);
 
         // ✅ Cache preflight requests
